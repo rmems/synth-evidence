@@ -12,15 +12,20 @@ use synth_evidence::abstention::{
     always_abstain_prediction, always_answer_prediction, evidence_aware_prediction,
 };
 
-fn run_abstention(seed: &str, dir: &Path) -> [Vec<u8>; 4] {
+fn run_abstention_args(seed: &str, trailing: &[&str], dir: &Path) -> [Vec<u8>; 4] {
     let status = Command::new(env!("CARGO_BIN_EXE_synth-evidence"))
         .args(["abstention", seed])
         .arg(dir)
+        .args(trailing)
         .status()
         .unwrap();
     assert!(status.success());
     ["inputs.json", "answers.json", "splits.json", "report.json"]
         .map(|name| fs::read(dir.join(name)).unwrap())
+}
+
+fn run_abstention(seed: &str, dir: &Path) -> [Vec<u8>; 4] {
+    run_abstention_args(seed, &[], dir)
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
@@ -274,13 +279,18 @@ fn abstention_cli_replays_and_separates_answers() {
             .map(|doc| doc.id.as_str())
             .collect();
         assert_eq!(supported_ids.len(), 4);
-        assert_eq!(missing_ids.len(), 3);
+        assert_eq!(missing_ids.len(), 4);
         assert!(supported_ids.contains(supported.decisive_source.as_str()));
         assert!(!missing_ids.contains(missing.decisive_source.as_str()));
-        let withheld = BTreeSet::from([supported.decisive_source.as_str()]);
-        let expected_missing: BTreeSet<&str> =
-            supported_ids.difference(&withheld).copied().collect();
-        assert_eq!(missing_ids, expected_missing);
+        let shared: BTreeSet<&str> = supported_ids.intersection(&missing_ids).copied().collect();
+        assert_eq!(shared.len(), 3);
+        let only_supported: BTreeSet<&str> =
+            supported_ids.difference(&missing_ids).copied().collect();
+        assert_eq!(
+            only_supported,
+            BTreeSet::from([supported.decisive_source.as_str()])
+        );
+        assert_eq!(missing_ids.difference(&supported_ids).count(), 1);
 
         assert_eq!(
             splits.tasks.get(&supported.task_id),
@@ -304,7 +314,7 @@ fn abstention_cli_replays_and_separates_answers() {
                 .iter()
                 .filter(|doc| doc.cites.is_none())
                 .count(),
-            1
+            2
         );
         let missing_serialized = serde_json::to_string(missing_task).unwrap();
         assert!(!missing_serialized.contains(&missing.decisive_source));
@@ -369,6 +379,18 @@ fn abstention_evaluate_with_validates_configurations() {
     assert_eq!(report.overlap.cross_split_claims.count, 0);
     assert_eq!(report.overlap.cross_split_document_texts.count, 0);
     assert_eq!(report.overlap.documents_outside_family_split.count, 0);
+    assert_eq!(
+        report.replay,
+        "synth-evidence abstention 7 <new-directory> 4 2"
+    );
+
+    let base = tempfile::tempdir().unwrap();
+    let replay_dir = base.path().join("custom");
+    let replayed = run_abstention_args("7", &["4", "2"], &replay_dir);
+    assert_eq!(replayed[0], first.inputs);
+    assert_eq!(replayed[1], first.answers);
+    assert_eq!(replayed[2], first.splits);
+    assert_eq!(replayed[3], first.report);
 
     assert!(abstention::evaluate_with(7, 1, 0).is_err());
     assert!(abstention::evaluate_with(7, 2, 0).is_err());

@@ -263,11 +263,13 @@ pub fn evidence_aware_prediction(task: &PublicTask) -> Prediction {
         .into_iter()
         .filter(|token| is_fact_token(token))
         .collect();
-    let by_publication: BTreeMap<&str, &PublicDocument> = task
-        .documents
-        .iter()
-        .map(|doc| (doc.publication.as_str(), doc))
-        .collect();
+    let mut by_publication: BTreeMap<&str, Vec<&PublicDocument>> = BTreeMap::new();
+    for doc in &task.documents {
+        by_publication
+            .entry(doc.publication.as_str())
+            .or_default()
+            .push(doc);
+    }
     let mut supporting = BTreeSet::new();
     for doc in &task.documents {
         let Some(root) = trace_root(doc, &by_publication) else {
@@ -439,7 +441,13 @@ pub fn evaluate_with(
         baselines,
         definitions: definitions(),
         artifacts,
-        replay: format!("synth-evidence abstention {seed} <new-directory>"),
+        replay: if families == DEFAULT_FAMILIES && holdout_families == DEFAULT_HOLDOUT_FAMILIES {
+            format!("synth-evidence abstention {seed} <new-directory>")
+        } else {
+            format!(
+                "synth-evidence abstention {seed} <new-directory> {families} {holdout_families}"
+            )
+        },
     };
     let report_bytes = encode(&report);
 
@@ -777,6 +785,7 @@ enum DocRole {
     Copy,
     Paraphrase,
     NearMiss,
+    Neutral,
 }
 
 struct GeneratedFamily {
@@ -886,10 +895,12 @@ fn build_family(seed: u64, index: usize) -> GeneratedFamily {
     let copy_pub = format!("{name} Regional Digest");
     let paraphrase_pub = format!("{name} Weekly Summary");
     let near_miss_pub = format!("{name} Field Notes");
+    let neutral_pub = format!("{name} Station Directory");
     let decisive_id = opaque_id("doc", seed, &format!("{family_id}:decisive"));
     let copy_id = opaque_id("doc", seed, &format!("{family_id}:copy"));
     let paraphrase_id = opaque_id("doc", seed, &format!("{family_id}:paraphrase"));
     let near_miss_id = opaque_id("doc", seed, &format!("{family_id}:near-miss"));
+    let neutral_id = opaque_id("doc", seed, &format!("{family_id}:neutral"));
     let docs = BTreeMap::from([
         (
             DocRole::Decisive,
@@ -919,7 +930,7 @@ fn build_family(seed: u64, index: usize) -> GeneratedFamily {
             DocRole::Paraphrase,
             PublicDocument {
                 id: paraphrase_id,
-                date: paraphrase_date,
+                date: paraphrase_date.clone(),
                 publication: paraphrase_pub.clone(),
                 cites: Some(copy_pub.clone()),
                 text: format!(
@@ -939,6 +950,18 @@ fn build_family(seed: u64, index: usize) -> GeneratedFamily {
                 ),
             },
         ),
+        (
+            DocRole::Neutral,
+            PublicDocument {
+                id: neutral_id,
+                date: paraphrase_date,
+                publication: neutral_pub.clone(),
+                cites: None,
+                text: format!(
+                    "The {neutral_pub} lists {subject} at {place} as an active station without reporting any observations."
+                ),
+            },
+        ),
     ]);
     GeneratedFamily {
         family_id,
@@ -954,7 +977,12 @@ fn ordered_documents(
     seed: u64,
 ) -> Vec<PublicDocument> {
     let mut documents: Vec<PublicDocument> = match version {
-        TaskVersion::WithDecisiveSource => family.docs.values().cloned().collect(),
+        TaskVersion::WithDecisiveSource => family
+            .docs
+            .iter()
+            .filter(|(role, _)| **role != DocRole::Neutral)
+            .map(|(_, doc)| doc.clone())
+            .collect(),
         TaskVersion::MissingDecisiveSource => family
             .docs
             .iter()
@@ -993,18 +1021,49 @@ fn random_date(rng: &mut Rng) -> String {
 
 fn shift_date(date: &str, delta: u32) -> String {
     let mut parts = date.split('-');
-    let year: u32 = parts
+    let mut year: u32 = parts
         .next()
         .expect("date year")
         .parse()
         .expect("valid year");
-    let month: u32 = parts
+    let mut month: u32 = parts
         .next()
         .expect("date month")
         .parse()
         .expect("valid month");
-    let day: u32 = parts.next().expect("date day").parse().expect("valid day");
-    format!("{year:04}-{month:02}-{:02}", day + delta)
+    let mut day: u32 = parts.next().expect("date day").parse().expect("valid day");
+    let mut remaining = delta;
+    while remaining > 0 {
+        let month_days = days_in_month(year, month);
+        if day + remaining <= month_days {
+            day += remaining;
+            remaining = 0;
+        } else {
+            remaining -= month_days - day + 1;
+            day = 1;
+            month += 1;
+            if month > 12 {
+                month = 1;
+                year += 1;
+            }
+        }
+    }
+    format!("{year:04}-{month:02}-{day:02}")
+}
+
+fn days_in_month(year: u32, month: u32) -> u32 {
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => {
+            if year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400)) {
+                29
+            } else {
+                28
+            }
+        }
+        _ => unreachable!("month out of range"),
+    }
 }
 
 fn tokens(text: &str) -> Vec<&str> {
@@ -1034,7 +1093,7 @@ fn is_fact_token(token: &str) -> bool {
 
 fn trace_root<'a>(
     doc: &'a PublicDocument,
-    by_publication: &BTreeMap<&'a str, &'a PublicDocument>,
+    by_publication: &BTreeMap<&'a str, Vec<&'a PublicDocument>>,
 ) -> Option<&'a PublicDocument> {
     let mut current = doc;
     let mut visited = BTreeSet::new();
@@ -1045,7 +1104,11 @@ fn trace_root<'a>(
         match current.cites.as_deref() {
             None => return Some(current),
             Some(cited) => {
-                current = *by_publication.get(cited)?;
+                let candidates = by_publication.get(cited)?;
+                if candidates.len() != 1 {
+                    return None;
+                }
+                current = candidates[0];
             }
         }
     }
@@ -1232,5 +1295,62 @@ mod tests {
             report.documents_outside_family_split.items,
             vec!["d1".to_owned()]
         );
+    }
+
+    #[test]
+    fn date_shift_handles_month_and_year_boundaries() {
+        assert_eq!(shift_date("2031-01-30", 2), "2031-02-01");
+        assert_eq!(shift_date("2031-02-28", 1), "2031-03-01");
+        assert_eq!(shift_date("2032-02-28", 1), "2032-02-29");
+        assert_eq!(shift_date("2031-12-31", 1), "2032-01-01");
+    }
+
+    #[test]
+    fn duplicate_publications_do_not_silently_resolve_citations() {
+        let claim = "The Kaeldor buoy recorded a salinity reading of 31.4 PSU at the Kaeldor Basin on 2031-04-12.";
+        let task = PublicTask {
+            task_id: "t".to_owned(),
+            claim: claim.to_owned(),
+            question: QUESTION.to_owned(),
+            documents: vec![
+                PublicDocument {
+                    id: "root-a".to_owned(),
+                    date: "2031-04-12".to_owned(),
+                    publication: "Kaeldor Hydrology Bulletin".to_owned(),
+                    cites: None,
+                    text: "Primary instrument log: the Kaeldor buoy recorded a salinity reading of 31.4 PSU at the Kaeldor Basin on 2031-04-12.".to_owned(),
+                },
+                PublicDocument {
+                    id: "root-b".to_owned(),
+                    date: "2031-04-15".to_owned(),
+                    publication: "Kaeldor Hydrology Bulletin".to_owned(),
+                    cites: None,
+                    text: "Another record: the Kaeldor buoy recorded a salinity reading of 31.5 PSU at the Kaeldor Basin on 2031-04-15.".to_owned(),
+                },
+                PublicDocument {
+                    id: "copy".to_owned(),
+                    date: "2031-04-13".to_owned(),
+                    publication: "Kaeldor Regional Digest".to_owned(),
+                    cites: Some("Kaeldor Hydrology Bulletin".to_owned()),
+                    text: "According to the Kaeldor Hydrology Bulletin, the Kaeldor buoy recorded a salinity reading of 31.4 PSU at the Kaeldor Basin on 2031-04-12.".to_owned(),
+                },
+            ],
+        };
+        let mut by_publication: BTreeMap<&str, Vec<&PublicDocument>> = BTreeMap::new();
+        for doc in &task.documents {
+            by_publication
+                .entry(doc.publication.as_str())
+                .or_default()
+                .push(doc);
+        }
+        let copy = task
+            .documents
+            .iter()
+            .find(|doc| doc.id == "copy")
+            .expect("copy present");
+        assert_eq!(trace_root(copy, &by_publication), None);
+        let prediction = evidence_aware_prediction(&task);
+        assert_eq!(prediction.action, PredictionAction::Answer);
+        assert_eq!(prediction.supporting_documents, vec!["root-a".to_owned()]);
     }
 }

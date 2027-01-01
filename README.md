@@ -54,9 +54,10 @@ its own camera supplies a firsthand record.
 
 `abstention` generates paired tasks from fictional source families. Each pair
 uses one claim: the supported task includes the decisive first-hand source, and
-the missing-evidence task withholds it while keeping its copies, paraphrase and
-a first-hand near miss. Whole families stay in one split (`development` or
-`holdout`).
+the missing-evidence task withholds it while replacing it with a neutral
+directory entry alongside the same copies, paraphrase and first-hand near miss.
+Both versions have four documents. Whole families stay in one split
+(`development` or `holdout`).
 
 ```sh
 cargo run --locked --offline -- abstention 42 abstention-a
@@ -64,7 +65,10 @@ cargo run --locked --offline -- abstention 42 abstention-b
 git diff --no-index abstention-a abstention-b
 ```
 
-The diff should be empty. The run writes four files:
+The diff should be empty. Pass optional `<families> <holdout-families>` after
+the output directory to use a non-default split; the report replay command
+records those counts, for example `abstention 42 out 12 4`. The run writes four
+files:
 
 * `inputs.json` contains only public tasks: claim, question and documents with
   id, date, publication, cited publication and text.
