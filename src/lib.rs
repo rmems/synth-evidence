@@ -1,3 +1,7 @@
+pub mod asof;
+
+pub use asof::{AsOfError, PairedBundle, correction_corpus, correction_pair, replay_as_of};
+
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};

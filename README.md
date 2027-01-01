@@ -24,6 +24,40 @@ cargo test --locked --offline
 The diff should be empty. The CLI test repeats both scenarios with seed 43,
 compares all three files byte for byte and recomputes both SHA-256 digests.
 
+## Dated corrections and retractions
+
+The correction fixture replays an amended fictional measurement of the Lake Nera
+meteor. Each document records when the observation happened (`observed_on`) and
+when the text became available to readers (`available_on`). A view includes only
+documents whose `available_on` is on or before its cutoff, so a correction
+published nine days after the observation cannot leak into an earlier view. The
+original document stays in the later view; corrections and retractions name the
+assertions they supersede, and copies repeat an assertion without activating it.
+A copy of an outdated document therefore cannot restore a superseded or retracted
+claim.
+
+Replay a before and after pair around the correction and around the retraction:
+
+```sh
+cargo run --locked --offline -- correction 2031-04-20 2031-04-21 packets/correction
+cargo run --locked --offline -- correction 2031-04-24 2031-04-26 packets/retraction
+```
+
+Each command writes `before/` and `after/` directories, each with
+`reader.json`, `answer.json` and `manifest.json`. Give it a new directory;
+existing output is never overwritten.
+
+### Tie rule
+
+Documents available on the cutoff date are included and applied in this order:
+ascending `available_on`, then kind (observation, copy, correction, retraction),
+then ascending document ID. A correction replaces the assertion it supersedes and
+a retraction withdraws its target; copies never create a new active assertion.
+When active assertions for one claim conflict, the newest `available_on` wins and
+ties break on ascending assertion ID. The answer key records every conflict and
+its candidate assertions, and `selected` reports `null` when no active assertion
+remains for a claim.
+
 ## How to read the evidence
 
 All three documents support the same timed meteor sighting. Count distinct
@@ -48,3 +82,10 @@ its own camera supplies a firsthand record.
   field order, sorted map keys, two-space indentation and a final LF.
   The seed selects one of six document permutations by rotation and reversal.
   It changes presentation only.
+* As-of packets use manifest schema version 2 with `kind: "asof"`, `role`
+  (`before` or `after`), `cutoff` and SHA-256 hashes of `reader.json` and
+  `answer.json`. Their reader contains only documents available by the cutoff,
+  with `observed_on`, `available_on`, `kind`, assertions, copies and
+  `supersedes` links. Their answer lists visible document IDs in application
+  order, each assertion's status (`active`, `superseded`, `retracted`) and
+  the document that resolved it, the selected value per claim and any conflicts.
