@@ -355,9 +355,107 @@ fn invalid_inputs_are_rejected() {
             assertion("a-orig", "measurement", "10"),
         )],
     };
+    for invalid in ["2031-13-01", "2031-02-29", "2031-02-30", "2031-04-31"] {
+        assert!(
+            matches!(
+                replay_as_of(&corpus, invalid),
+                Err(AsOfError::InvalidDate(_))
+            ),
+            "{invalid} should be rejected"
+        );
+    }
+    assert!(replay_as_of(&correction_corpus(), "2032-02-29").is_ok());
+}
+
+#[test]
+fn forward_references_are_rejected() {
+    let future_target = Corpus {
+        documents: vec![
+            Document {
+                id: "doc-correction".into(),
+                publication: "Correction".into(),
+                observed_on: "2031-05-01".into(),
+                available_on: "2031-05-02".into(),
+                kind: Kind::Correction,
+                text: "Corrected value.".into(),
+                assertions: vec![assertion("a-new", "measurement", "12")],
+                cites: vec![],
+                repeats: vec![],
+                supersedes: vec!["a-future".into()],
+            },
+            observation(
+                "doc-observation",
+                "2031-05-03",
+                assertion("a-future", "measurement", "11"),
+            ),
+        ],
+    };
     assert!(matches!(
-        replay_as_of(&corpus, "2031-13-01"),
-        Err(AsOfError::InvalidDate(_))
+        replay_as_of(&future_target, "2031-05-03"),
+        Err(AsOfError::ForwardReference { ref document, ref target })
+            if document == "doc-correction" && target == "a-future"
+    ));
+
+    // A same-day correction may not supersede an assertion from a later-applied correction.
+    let same_day = Corpus {
+        documents: vec![
+            Document {
+                id: "doc-a".into(),
+                publication: "Correction A".into(),
+                observed_on: "2031-05-01".into(),
+                available_on: "2031-05-02".into(),
+                kind: Kind::Correction,
+                text: "First correction.".into(),
+                assertions: vec![assertion("a-first", "measurement", "12")],
+                cites: vec![],
+                repeats: vec![],
+                supersedes: vec!["a-later".into()],
+            },
+            Document {
+                id: "doc-z".into(),
+                publication: "Correction Z".into(),
+                observed_on: "2031-05-01".into(),
+                available_on: "2031-05-02".into(),
+                kind: Kind::Correction,
+                text: "Second correction.".into(),
+                assertions: vec![assertion("a-later", "measurement", "13")],
+                cites: vec![],
+                repeats: vec![],
+                supersedes: vec![],
+            },
+        ],
+    };
+    assert!(matches!(
+        replay_as_of(&same_day, "2031-05-02"),
+        Err(AsOfError::ForwardReference { ref document, ref target })
+            if document == "doc-a" && target == "a-later"
+    ));
+
+    let future_cite = Corpus {
+        documents: vec![
+            Document {
+                id: "doc-copy".into(),
+                publication: "Copy".into(),
+                observed_on: "2031-05-01".into(),
+                available_on: "2031-05-02".into(),
+                kind: Kind::Copy,
+                text: "Copy of a future document.".into(),
+                assertions: vec![],
+                cites: vec!["doc-later".into()],
+                repeats: vec![],
+                supersedes: vec![],
+            },
+            observation(
+                "doc-later",
+                "2031-05-03",
+                assertion("a-later", "measurement", "11"),
+            ),
+        ],
+    };
+    assert!(matches!(
+        replay_as_of(&future_cite, "2031-05-03"),
+        Err(AsOfError::ForwardReference { ref document, ref target })
+            if document == "doc-copy" && target == "doc-later"
     ));
 }
 

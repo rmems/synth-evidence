@@ -40,10 +40,19 @@ fn write_pair(dir: &Path, pair: &PairedBundle) -> io::Result<()> {
     create_private_dir(dir)?;
     let result = write_packet(&dir.join("before"), packet_files(&pair.before))
         .and_then(|()| write_packet(&dir.join("after"), packet_files(&pair.after)));
-    if result.is_err() {
-        let _ = fs::remove_dir_all(dir);
+    match result {
+        Ok(()) => Ok(()),
+        Err(error) => match fs::remove_dir_all(dir) {
+            Ok(()) => Err(error),
+            Err(cleanup) => Err(io::Error::new(
+                error.kind(),
+                format!(
+                    "{error}; could not remove incomplete pair at {}: {cleanup}",
+                    dir.display()
+                ),
+            )),
+        },
     }
-    result
 }
 
 fn create_private_dir(dir: &Path) -> io::Result<()> {

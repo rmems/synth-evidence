@@ -62,6 +62,7 @@ pub enum AsOfError {
     DuplicateAssertion(String),
     UnknownDocument(String),
     UnknownAssertion(String),
+    ForwardReference { document: String, target: String },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -471,33 +472,56 @@ fn bundle_from_view(view: AsOfView, role: &str) -> crate::Bundle {
 }
 
 fn validate_corpus(corpus: &Corpus) -> Result<(), AsOfError> {
-    let mut document_ids = BTreeSet::new();
-    let mut assertion_ids = BTreeSet::new();
+    let mut documents = BTreeMap::new();
+    let mut assertion_owners = BTreeMap::new();
     for document in &corpus.documents {
         validate_date(&document.observed_on)?;
         validate_date(&document.available_on)?;
-        if !document_ids.insert(document.id.as_str()) {
+        if documents.insert(document.id.as_str(), document).is_some() {
             return Err(AsOfError::DuplicateDocument(document.id.clone()));
         }
         for assertion in &document.assertions {
-            if !assertion_ids.insert(assertion.id.as_str()) {
+            if assertion_owners
+                .insert(assertion.id.as_str(), document)
+                .is_some()
+            {
                 return Err(AsOfError::DuplicateAssertion(assertion.id.clone()));
             }
         }
     }
     for document in &corpus.documents {
         for cited in &document.cites {
-            if !document_ids.contains(cited.as_str()) {
-                return Err(AsOfError::UnknownDocument(cited.clone()));
+            let target = documents
+                .get(cited.as_str())
+                .ok_or_else(|| AsOfError::UnknownDocument(cited.clone()))?;
+            if application_key(target) >= application_key(document) {
+                return Err(AsOfError::ForwardReference {
+                    document: document.id.clone(),
+                    target: cited.clone(),
+                });
             }
         }
         for repeated in document.repeats.iter().chain(&document.supersedes) {
-            if !assertion_ids.contains(repeated.as_str()) {
-                return Err(AsOfError::UnknownAssertion(repeated.clone()));
+            let owner = assertion_owners
+                .get(repeated.as_str())
+                .ok_or_else(|| AsOfError::UnknownAssertion(repeated.clone()))?;
+            if application_key(owner) >= application_key(document) {
+                return Err(AsOfError::ForwardReference {
+                    document: document.id.clone(),
+                    target: repeated.clone(),
+                });
             }
         }
     }
     Ok(())
+}
+
+fn application_key(document: &Document) -> (&str, u8, &str) {
+    (
+        document.available_on.as_str(),
+        document.kind.precedence(),
+        document.id.as_str(),
+    )
 }
 
 fn validate_date(date: &str) -> Result<(), AsOfError> {
@@ -516,9 +540,19 @@ fn validate_date(date: &str) -> Result<(), AsOfError> {
     {
         return Err(AsOfError::InvalidDate(date.to_owned()));
     }
+    let year: u32 = date[0..4].parse().expect("validated digits");
     let month: u32 = date[5..7].parse().expect("validated digits");
     let day: u32 = date[8..10].parse().expect("validated digits");
-    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+    if !(1..=12).contains(&month) {
+        return Err(AsOfError::InvalidDate(date.to_owned()));
+    }
+    let days_in_month = match month {
+        2 if year % 400 == 0 || (year % 4 == 0 && year % 100 != 0) => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    };
+    if !(1..=days_in_month).contains(&day) {
         return Err(AsOfError::InvalidDate(date.to_owned()));
     }
     Ok(())

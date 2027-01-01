@@ -39,8 +39,8 @@ claim.
 Replay a before and after pair around the correction and around the retraction:
 
 ```sh
-cargo run --locked --offline -- correction 2031-04-20 2031-04-21 packets/correction
-cargo run --locked --offline -- correction 2031-04-24 2031-04-26 packets/retraction
+cargo run --locked --offline -- correction 2031-04-20 2031-04-21 replay-correction
+cargo run --locked --offline -- correction 2031-04-24 2031-04-26 replay-retraction
 ```
 
 Each command writes `before/` and `after/` directories, each with
@@ -51,7 +51,7 @@ existing output is never overwritten.
 
 Documents available on the cutoff date are included and applied in this order:
 ascending `available_on`, then kind (observation, copy, correction, retraction),
-then ascending document ID. A correction replaces the assertion it supersedes and
+then ascending document ID. References must resolve to a document or assertion applied earlier in this order; forward references are rejected before replay. A correction replaces the assertion it supersedes and
 a retraction withdraws its target; copies never create a new active assertion.
 When active assertions for one claim conflict, the newest `available_on` wins and
 ties break on ascending assertion ID. The answer key records every conflict and
