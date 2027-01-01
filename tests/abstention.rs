@@ -303,6 +303,18 @@ fn abstention_cli_replays_and_separates_answers() {
             .collect();
         assert_eq!(supported_publications, missing_publications);
         assert_eq!(supported_publications.len(), 4);
+        let supported_metadata: BTreeSet<(&str, &str)> = supported_task
+            .documents
+            .iter()
+            .map(|doc| (doc.publication.as_str(), doc.date.as_str()))
+            .collect();
+        let missing_metadata: BTreeSet<(&str, &str)> = missing_task
+            .documents
+            .iter()
+            .map(|doc| (doc.publication.as_str(), doc.date.as_str()))
+            .collect();
+        assert_eq!(supported_metadata, missing_metadata);
+        assert_eq!(supported_metadata.len(), 4);
 
         assert_eq!(
             splits.tasks.get(&supported.task_id),

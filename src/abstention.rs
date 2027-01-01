@@ -953,7 +953,7 @@ fn build_family(seed: u64, index: usize) -> GeneratedFamily {
             DocRole::Neutral,
             PublicDocument {
                 id: neutral_id,
-                date: paraphrase_date,
+                date: claim_date,
                 publication: decisive_pub.clone(),
                 cites: None,
                 text: format!(
