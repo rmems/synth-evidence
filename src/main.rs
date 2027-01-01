@@ -5,9 +5,7 @@ use std::{
     io::{self, Write},
     path::Path,
 };
-use synth_evidence::{
-    Scenario, fixtures::baseline_fixtures, generate, verify::evaluate,
-};
+use synth_evidence::{Scenario, fixtures::baseline_fixtures, generate, verify::evaluate};
 
 fn main() -> Result<(), Box<dyn Error>> {
     const USAGE: &str =
