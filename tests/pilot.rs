@@ -1,4 +1,4 @@
-use serde_json::Value;
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{fs, process::Command};
 use synth_evidence::{GraphError, resolve_sources};
@@ -25,24 +25,28 @@ fn malformed_graphs_fail() {
 
 #[test]
 fn cli_replays_and_separates_answers() {
-    let base = std::env::temp_dir().join(format!("synth-evidence-{}", std::process::id()));
-    fs::create_dir(&base).unwrap();
+    let base = tempfile::tempdir().unwrap();
     for (mode, count, last_root) in [("copies", 1, "src-01"), ("independent", 2, "src-03")] {
-        let run = |suffix: &str| {
-            let dir = base.join(format!("{mode}-{suffix}"));
+        let run = |seed: &str, suffix: &str| {
+            let dir = base.path().join(format!("{mode}-{suffix}"));
             assert!(
                 Command::new(env!("CARGO_BIN_EXE_synth-evidence"))
-                    .args([mode, "43"])
+                    .args([mode, seed])
                     .arg(&dir)
                     .status()
                     .unwrap()
                     .success()
             );
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                assert_eq!(fs::metadata(&dir).unwrap().permissions().mode() & 0o077, 0);
+            }
             ["reader.json", "answer.json", "manifest.json"]
                 .map(|name| fs::read(dir.join(name)).unwrap())
         };
-        let files = run("first");
-        assert_eq!(files, run("second"));
+        let files = run("43", "first");
+        assert_eq!(files, run("43", "second"));
         let [reader, answer, manifest] = files
             .each_ref()
             .map(|bytes| serde_json::from_slice::<Value>(bytes).unwrap());
@@ -55,26 +59,49 @@ fn cli_replays_and_separates_answers() {
                 format!("{:x}", Sha256::digest(bytes))
             );
         }
+        let expected_roots = json!({
+            "src-01": "src-01",
+            "src-02": "src-01",
+            "src-03": last_root,
+        });
         assert_eq!(answer["observations"], count);
-        assert_eq!(answer["roots"]["src-03"], last_root);
-        assert_eq!(answer["roots"]["src-02"], "src-01");
-        assert_eq!(
-            answer["document_ids"],
-            serde_json::json!(["src-02", "src-03", "src-01"])
-        );
+        assert_eq!(answer["roots"], expected_roots);
         assert_eq!(reader.as_object().unwrap().len(), 3);
         assert!(reader["claim"].as_str().unwrap().contains("Lake Nera"));
         assert!(reader["question"].is_string());
         let docs = reader["documents"].as_array().unwrap();
-        assert_eq!(docs.len(), 3);
-        for (doc, day) in docs.iter().zip([13, 14, 12]) {
-            assert_eq!(doc.as_object().unwrap().len(), 3);
-            assert_eq!(doc["date"], format!("2031-04-{day}"));
-            assert!(doc["publication"].is_string());
-            assert!(doc["text"].is_string());
-        }
+        let ids_by_date = [
+            ("2031-04-12", "src-01"),
+            ("2031-04-13", "src-02"),
+            ("2031-04-14", "src-03"),
+        ];
+        let assert_document_mapping = |docs: &[Value], ids: &Value| {
+            assert_eq!(docs.len(), ids_by_date.len());
+            let mut dates = Vec::new();
+            let expected_ids: Vec<_> = docs
+                .iter()
+                .map(|doc| {
+                    assert_eq!(doc.as_object().unwrap().len(), 3);
+                    assert!(doc["publication"].is_string());
+                    assert!(doc["text"].is_string());
+                    let date = doc["date"].as_str().unwrap();
+                    dates.push(date);
+                    ids_by_date
+                        .iter()
+                        .find(|(expected, _)| *expected == date)
+                        .unwrap()
+                        .1
+                })
+                .collect();
+            dates.sort_unstable();
+            assert_eq!(dates, ids_by_date.map(|(date, _)| date));
+            assert_eq!(*ids, json!(expected_ids));
+        };
+        assert_document_mapping(docs, &answer["document_ids"]);
+
+        let find_document = |date| docs.iter().find(|doc| doc["date"] == date).unwrap();
         assert!(
-            docs[0]["text"]
+            find_document("2031-04-13")["text"]
                 .as_str()
                 .unwrap()
                 .contains("Larch Point Observatory Bulletin")
@@ -84,7 +111,26 @@ fn cli_replays_and_separates_answers() {
         } else {
             "pier camera"
         };
-        assert!(docs[1]["text"].as_str().unwrap().contains(clue));
+        assert!(
+            find_document("2031-04-14")["text"]
+                .as_str()
+                .unwrap()
+                .contains(clue)
+        );
+
+        let [other_reader, other_answer, other_manifest] = run("44", "different-seed")
+            .each_ref()
+            .map(|bytes| serde_json::from_slice::<Value>(bytes).unwrap());
+        assert_eq!(other_manifest["seed"], 44);
+        let other_docs = other_reader["documents"].as_array().unwrap();
+        assert_ne!(other_docs, docs);
+        assert_document_mapping(other_docs, &other_answer["document_ids"]);
+        assert_eq!(other_answer["roots"], expected_roots);
+        assert_eq!(other_answer["observations"], count);
+        for doc in other_docs {
+            assert_eq!(doc, find_document(doc["date"].as_str().unwrap()));
+        }
+
         let visible = reader.to_string();
         for private in [
             "src-",
@@ -97,5 +143,4 @@ fn cli_replays_and_separates_answers() {
             assert!(!visible.contains(private));
         }
     }
-    fs::remove_dir_all(base).unwrap();
 }
