@@ -49,3 +49,36 @@ its own camera supplies a firsthand record.
   field order, sorted map keys, two-space indentation and a final LF.
   The seed selects one of six document permutations by rotation and reversal.
   It changes presentation only.
+
+## Justified abstention evaluation
+
+`abstention` generates paired tasks from fictional source families. Each pair
+uses one claim: the supported task includes the decisive first-hand source, and
+the missing-evidence task withholds it while keeping its copies, paraphrase and
+a first-hand near miss. Whole families stay in one split (`development` or
+`holdout`).
+
+```sh
+cargo run --locked --offline -- abstention 42 abstention-a
+cargo run --locked --offline -- abstention 42 abstention-b
+git diff --no-index abstention-a abstention-b
+```
+
+The diff should be empty. The run writes four files:
+
+* `inputs.json` contains only public tasks: claim, question and documents with
+  id, date, publication, cited publication and text.
+* `answers.json` maps each task to its pair, expected action (`answer` or
+  `abstain`), decisive source and supporting documents.
+* `splits.json` maps every source family and task to `development` or
+  `holdout`.
+* `report.json` records SHA-256 digests of the three data files, overlap checks
+  across inputs, answers and split keys, and baseline metrics with numerators
+  and denominators.
+
+Support accuracy and unnecessary abstentions divide by supported tasks;
+unsupported assertions divide by missing-evidence tasks; decision accuracy
+divides by all tasks. The evidence-aware baseline traces a document's cited
+publication to a first-hand root and answers only when the root contains every
+date and numeric value from the claim. Always-answer cites every supplied
+document; always-abstain answers nothing.
