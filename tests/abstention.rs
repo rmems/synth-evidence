@@ -291,6 +291,18 @@ fn abstention_cli_replays_and_separates_answers() {
             BTreeSet::from([supported.decisive_source.as_str()])
         );
         assert_eq!(missing_ids.difference(&supported_ids).count(), 1);
+        let supported_publications: BTreeSet<&str> = supported_task
+            .documents
+            .iter()
+            .map(|doc| doc.publication.as_str())
+            .collect();
+        let missing_publications: BTreeSet<&str> = missing_task
+            .documents
+            .iter()
+            .map(|doc| doc.publication.as_str())
+            .collect();
+        assert_eq!(supported_publications, missing_publications);
+        assert_eq!(supported_publications.len(), 4);
 
         assert_eq!(
             splits.tasks.get(&supported.task_id),

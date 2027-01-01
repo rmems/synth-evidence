@@ -895,7 +895,6 @@ fn build_family(seed: u64, index: usize) -> GeneratedFamily {
     let copy_pub = format!("{name} Regional Digest");
     let paraphrase_pub = format!("{name} Weekly Summary");
     let near_miss_pub = format!("{name} Field Notes");
-    let neutral_pub = format!("{name} Station Directory");
     let decisive_id = opaque_id("doc", seed, &format!("{family_id}:decisive"));
     let copy_id = opaque_id("doc", seed, &format!("{family_id}:copy"));
     let paraphrase_id = opaque_id("doc", seed, &format!("{family_id}:paraphrase"));
@@ -955,10 +954,10 @@ fn build_family(seed: u64, index: usize) -> GeneratedFamily {
             PublicDocument {
                 id: neutral_id,
                 date: paraphrase_date,
-                publication: neutral_pub.clone(),
+                publication: decisive_pub.clone(),
                 cites: None,
                 text: format!(
-                    "The {neutral_pub} lists {subject} at {place} as an active station without reporting any observations."
+                    "The {decisive_pub} lists {subject} at {place} as an active station without reporting any observations."
                 ),
             },
         ),
