@@ -49,3 +49,27 @@ its own camera supplies a firsthand record.
   field order, sorted map keys, two-space indentation and a final LF.
   The seed selects one of six document permutations by rotation and reversal.
   It changes presentation only.
+
+## Verify claim support
+
+`src/verify.rs` scores answers against released evidence and a separate source
+ledger. The ledger assigns document IDs, citation edges and the verbatim passages
+that support or contradict the claim. Documents are matched by publication and
+date, and every ledger passage must occur in the released text. A copy may not
+cite a later document.
+
+Citation chains resolve through the document graph, so repeated claims trace back
+to one origin. Only distinct origins count as observations: reordering citations
+or citing duplicate copies never increases support. A citation is rejected when
+its passage is not a registered support for the verdict, even if the document ID
+is valid.
+
+The five fixtures under `fixtures/verify` cover a direct source, a syndicated copy,
+two independent sources, a contradiction and a related document that does not
+support the claim. Compare the provenance-aware verifier with a naive
+citation-count scorer, which reports claim accuracy and source-count error
+separately:
+
+```sh
+cargo run --locked --offline -- report
+```

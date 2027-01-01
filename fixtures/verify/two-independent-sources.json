@@ -1,0 +1,74 @@
+{
+  "name": "two_independent_sources",
+  "evidence": {
+    "claim": "A green meteor appeared over Lake Nera on April 12, 2031 at 21:14 UTC.",
+    "documents": [
+      {
+        "date": "2031-04-13",
+        "publication": "Valley Sky Newsletter",
+        "text": "The April 12 Larch Point Observatory Bulletin reports a green meteor over Lake Nera at 21:14 UTC that evening."
+      },
+      {
+        "date": "2031-04-14",
+        "publication": "North Shore Observatory Bulletin",
+        "text": "Our pier camera recorded a green meteor over Lake Nera at 21:14 UTC on April 12. We checked the timestamp against our station clock."
+      },
+      {
+        "date": "2031-04-12",
+        "publication": "Larch Point Observatory Bulletin",
+        "text": "At 21:14 UTC on April 12 our ridge camera recorded a green meteor over Lake Nera."
+      }
+    ]
+  },
+  "ledger": {
+    "schema_version": 1,
+    "documents": [
+      {
+        "id": "src-01",
+        "publication": "Larch Point Observatory Bulletin",
+        "date": "2031-04-12",
+        "supports": [
+          "At 21:14 UTC on April 12 our ridge camera recorded a green meteor over Lake Nera."
+        ],
+        "contradicts": []
+      },
+      {
+        "id": "src-02",
+        "publication": "Valley Sky Newsletter",
+        "date": "2031-04-13",
+        "copies": "src-01",
+        "supports": [
+          "The April 12 Larch Point Observatory Bulletin reports a green meteor over Lake Nera at 21:14 UTC that evening."
+        ],
+        "contradicts": []
+      },
+      {
+        "id": "src-03",
+        "publication": "North Shore Observatory Bulletin",
+        "date": "2031-04-14",
+        "supports": [
+          "Our pier camera recorded a green meteor over Lake Nera at 21:14 UTC on April 12. We checked the timestamp against our station clock."
+        ],
+        "contradicts": []
+      }
+    ]
+  },
+  "answer": {
+    "verdict": "supported",
+    "observations": 2,
+    "citations": [
+      {
+        "document_id": "src-01",
+        "passage": "At 21:14 UTC on April 12 our ridge camera recorded a green meteor over Lake Nera."
+      },
+      {
+        "document_id": "src-02",
+        "passage": "The April 12 Larch Point Observatory Bulletin reports a green meteor over Lake Nera at 21:14 UTC that evening."
+      },
+      {
+        "document_id": "src-03",
+        "passage": "Our pier camera recorded a green meteor over Lake Nera at 21:14 UTC on April 12. We checked the timestamp against our station clock."
+      }
+    ]
+  }
+}
