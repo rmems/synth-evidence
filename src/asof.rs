@@ -547,7 +547,9 @@ fn validate_date(date: &str) -> Result<(), AsOfError> {
         return Err(AsOfError::InvalidDate(date.to_owned()));
     }
     let days_in_month = match month {
-        2 if year % 400 == 0 || (year % 4 == 0 && year % 100 != 0) => 29,
+        2 if year.is_multiple_of(400) || (year.is_multiple_of(4) && !year.is_multiple_of(100)) => {
+            29
+        }
         2 => 28,
         4 | 6 | 9 | 11 => 30,
         _ => 31,
