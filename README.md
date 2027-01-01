@@ -55,8 +55,8 @@ its own camera supplies a firsthand record.
 `src/verify.rs` scores answers against released evidence and a separate source
 ledger. The ledger assigns document IDs, citation edges and the verbatim passages
 that support or contradict the claim. Documents are matched by publication and
-date, and every ledger passage must occur in the released text. A copy may not
-cite a later document.
+date; dates must be valid ISO-8601 calendar dates, every ledger passage must
+occur in the released text, and a copy may not cite a later document.
 
 Citation chains resolve through the document graph, so repeated claims trace back
 to one origin. Only distinct origins count as observations: reordering citations

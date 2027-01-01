@@ -219,6 +219,25 @@ fn ledger_validation_rejects_inconsistent_provenance() {
         VerifyError::Graph(GraphError::Cycle("src-01".into()))
     );
 
+    let mut invalid_date = case.clone();
+    for document in &mut invalid_date.evidence.documents {
+        if document.publication == "Valley Sky Newsletter" {
+            document.date = "2031-4-13".into();
+        }
+    }
+    for entry in &mut invalid_date.ledger.documents {
+        if entry.id == "src-02" {
+            entry.date = "2031-4-13".into();
+        }
+    }
+    assert_eq!(
+        Verifier::new(&invalid_date.evidence, &invalid_date.ledger).unwrap_err(),
+        VerifyError::InvalidDate {
+            publication: "Valley Sky Newsletter".into(),
+            date: "2031-4-13".into(),
+        }
+    );
+
     let mut early_copy = case.clone();
     for document in &mut early_copy.evidence.documents {
         if document.publication == "Valley Sky Newsletter" {

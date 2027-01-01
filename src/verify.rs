@@ -74,9 +74,38 @@ pub struct Assessment {
 
 #[derive(Clone, Debug)]
 struct VerifiedDocument {
-    date: String,
+    date: (u16, u8, u8),
     supports: Vec<String>,
     contradicts: Vec<String>,
+}
+
+fn parse_date(date: &str) -> Option<(u16, u8, u8)> {
+    let bytes = date.as_bytes();
+    if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
+        return None;
+    }
+    if bytes
+        .iter()
+        .enumerate()
+        .any(|(index, byte)| index != 4 && index != 7 && !byte.is_ascii_digit())
+    {
+        return None;
+    }
+    let year: u16 = date[0..4].parse().ok()?;
+    let month: u8 = date[5..7].parse().ok()?;
+    let day: u8 = date[8..10].parse().ok()?;
+    let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    let days = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return None,
+    };
+    if day == 0 || day > days {
+        return None;
+    }
+    Some((year, month, day))
 }
 
 /// A submitted answer to the citation question.
@@ -106,6 +135,10 @@ pub struct VerifiedAnswer {
 #[derive(Debug, PartialEq, Eq)]
 pub enum VerifyError {
     UnsupportedSchema(u32),
+    InvalidDate {
+        publication: String,
+        date: String,
+    },
     DuplicateEvidenceDocument {
         publication: String,
         date: String,
@@ -166,6 +199,12 @@ impl Verifier {
             return Err(VerifyError::UnsupportedSchema(ledger.schema_version));
         }
         for (index, document) in evidence.documents.iter().enumerate() {
+            if parse_date(&document.date).is_none() {
+                return Err(VerifyError::InvalidDate {
+                    publication: document.publication.clone(),
+                    date: document.date.clone(),
+                });
+            }
             if evidence.documents[..index].iter().any(|earlier| {
                 earlier.publication == document.publication && earlier.date == document.date
             }) {
@@ -210,7 +249,7 @@ impl Verifier {
             documents.insert(
                 entry.id.clone(),
                 VerifiedDocument {
-                    date: document.date.clone(),
+                    date: parse_date(&document.date).expect("evidence dates are validated above"),
                     supports: entry.supports.clone(),
                     contradicts: entry.contradicts.clone(),
                 },
