@@ -144,3 +144,44 @@ fn cli_replays_and_separates_answers() {
         }
     }
 }
+
+#[test]
+fn cli_covers_all_six_document_orderings() {
+    let base = tempfile::tempdir().unwrap();
+    let dates = ["2031-04-12", "2031-04-13", "2031-04-14"];
+    let ids = ["src-01", "src-02", "src-03"];
+    let orders = [
+        [0, 1, 2],
+        [1, 2, 0],
+        [2, 0, 1],
+        [2, 1, 0],
+        [0, 2, 1],
+        [1, 0, 2],
+    ];
+    for mode in ["copies", "independent"] {
+        for (seed, order) in orders.iter().enumerate() {
+            let dir = base.path().join(format!("{mode}-{seed}"));
+            assert!(
+                Command::new(env!("CARGO_BIN_EXE_synth-evidence"))
+                    .arg(mode)
+                    .arg(seed.to_string())
+                    .arg(&dir)
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+            let reader: Value =
+                serde_json::from_slice(&fs::read(dir.join("reader.json")).unwrap()).unwrap();
+            let answer: Value =
+                serde_json::from_slice(&fs::read(dir.join("answer.json")).unwrap()).unwrap();
+            let actual: Vec<_> = reader["documents"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|doc| doc["date"].as_str().unwrap())
+                .collect();
+            assert_eq!(actual, order.map(|i| dates[i]), "{mode}, seed {seed}");
+            assert_eq!(answer["document_ids"], json!(order.map(|i| ids[i])));
+        }
+    }
+}

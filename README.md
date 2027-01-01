@@ -8,8 +8,9 @@ This Rust library and CLI generate a fictional citation puzzle. Give readers onl
 Use stable Rust with edition 2024 support. On a fresh machine, cache dependencies
 once with `cargo fetch --locked` before going offline. Each run needs a new
 directory under an existing parent. On Unix the CLI creates the directory
-with owner-only access. A failed file write triggers cleanup so the same
-output path can be retried.
+with owner-only access. If a write fails, the incomplete directory may remain;
+inspect it and use a fresh output path for a retry. Existing files are not
+overwritten.
 
 ```sh
 cargo run --locked --offline -- copies 42 packet-a
