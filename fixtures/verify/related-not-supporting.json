@@ -1,0 +1,30 @@
+{
+  "name": "related_not_supporting",
+  "evidence": {
+    "claim": "A green meteor appeared over Lake Nera on April 12, 2031 at 21:14 UTC.",
+    "documents": [
+      {
+        "date": "2031-04-10",
+        "publication": "Lake Nera Historical Society Bulletin",
+        "text": "Lake Nera draws meteor watchers every spring, and the old observatory dome is open to visitors on weekends."
+      }
+    ]
+  },
+  "ledger": {
+    "schema_version": 1,
+    "documents": [
+      {
+        "id": "src-01",
+        "publication": "Lake Nera Historical Society Bulletin",
+        "date": "2031-04-10",
+        "supports": [],
+        "contradicts": []
+      }
+    ]
+  },
+  "answer": {
+    "verdict": "unsupported",
+    "observations": 0,
+    "citations": []
+  }
+}

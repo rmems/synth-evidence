@@ -1,0 +1,51 @@
+{
+  "name": "contradiction",
+  "evidence": {
+    "claim": "A green meteor appeared over Lake Nera on April 12, 2031 at 21:14 UTC.",
+    "documents": [
+      {
+        "date": "2031-04-12",
+        "publication": "Larch Point Observatory Bulletin",
+        "text": "At 21:14 UTC on April 12 our ridge camera recorded a green meteor over Lake Nera."
+      },
+      {
+        "date": "2031-04-13",
+        "publication": "Lake Nera Weather Station Bulletin",
+        "text": "Our clear-sky camera at Lake Nera had an unobstructed view at 21:14 UTC on April 12 and recorded no meteor."
+      }
+    ]
+  },
+  "ledger": {
+    "schema_version": 1,
+    "documents": [
+      {
+        "id": "src-01",
+        "publication": "Larch Point Observatory Bulletin",
+        "date": "2031-04-12",
+        "supports": [
+          "At 21:14 UTC on April 12 our ridge camera recorded a green meteor over Lake Nera."
+        ],
+        "contradicts": []
+      },
+      {
+        "id": "src-02",
+        "publication": "Lake Nera Weather Station Bulletin",
+        "date": "2031-04-13",
+        "supports": [],
+        "contradicts": [
+          "Our clear-sky camera at Lake Nera had an unobstructed view at 21:14 UTC on April 12 and recorded no meteor."
+        ]
+      }
+    ]
+  },
+  "answer": {
+    "verdict": "contradicted",
+    "observations": 1,
+    "citations": [
+      {
+        "document_id": "src-02",
+        "passage": "Our clear-sky camera at Lake Nera had an unobstructed view at 21:14 UTC on April 12 and recorded no meteor."
+      }
+    ]
+  }
+}

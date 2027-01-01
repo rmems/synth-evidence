@@ -5,11 +5,19 @@ use std::{
     io::{self, Write},
     path::Path,
 };
-use synth_evidence::{Scenario, generate};
+use synth_evidence::{Scenario, fixtures::baseline_fixtures, generate, verify::evaluate};
 
 fn main() -> Result<(), Box<dyn Error>> {
-    const USAGE: &str = "usage: synth-evidence <copies|independent> <seed> <new-directory>";
+    const USAGE: &str =
+        "usage: synth-evidence <copies|independent> <seed> <new-directory> | synth-evidence report";
     let args: Vec<_> = env::args_os().skip(1).collect();
+    if args.len() == 1 && args[0].to_str() == Some("report") {
+        let fixtures = baseline_fixtures().map_err(|error| format!("invalid fixture: {error}"))?;
+        let report = evaluate(&fixtures)
+            .map_err(|error| format!("cannot evaluate baseline fixtures: {error:?}"))?;
+        println!("{report}");
+        return Ok(());
+    }
     let [mode, seed, output] = args.as_slice() else {
         return Err(USAGE.into());
     };
