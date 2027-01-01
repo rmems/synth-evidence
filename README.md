@@ -60,9 +60,10 @@ cite a later document.
 
 Citation chains resolve through the document graph, so repeated claims trace back
 to one origin. Only distinct origins count as observations: reordering citations
-or citing duplicate copies never increases support. A citation is rejected when
-its passage is not a registered support for the verdict, even if the document ID
-is valid.
+or citing duplicate copies never increases support. An answer must cite every
+origin behind its verdict and report the full observation count. A citation is
+rejected when its passage is not a registered support for the verdict, even if
+the document ID is valid.
 
 The five fixtures under `fixtures/verify` cover a direct source, a syndicated copy,
 two independent sources, a contradiction and a related document that does not

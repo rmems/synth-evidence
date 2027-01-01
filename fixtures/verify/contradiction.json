@@ -11,7 +11,7 @@
       {
         "date": "2031-04-13",
         "publication": "Lake Nera Weather Station Bulletin",
-        "text": "Our clear-sky camera at Lake Nera recorded no meteor at 21:14 UTC on April 12; the sky was overcast."
+        "text": "Our clear-sky camera at Lake Nera had an unobstructed view at 21:14 UTC on April 12 and recorded no meteor."
       }
     ]
   },
@@ -33,7 +33,7 @@
         "date": "2031-04-13",
         "supports": [],
         "contradicts": [
-          "Our clear-sky camera at Lake Nera recorded no meteor at 21:14 UTC on April 12; the sky was overcast."
+          "Our clear-sky camera at Lake Nera had an unobstructed view at 21:14 UTC on April 12 and recorded no meteor."
         ]
       }
     ]
@@ -44,7 +44,7 @@
     "citations": [
       {
         "document_id": "src-02",
-        "passage": "Our clear-sky camera at Lake Nera recorded no meteor at 21:14 UTC on April 12; the sky was overcast."
+        "passage": "Our clear-sky camera at Lake Nera had an unobstructed view at 21:14 UTC on April 12 and recorded no meteor."
       }
     ]
   }

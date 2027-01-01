@@ -148,6 +148,9 @@ pub enum AnswerError {
         expected: usize,
         actual: usize,
     },
+    MissingOrigins {
+        origins: Vec<String>,
+    },
 }
 
 /// Reconstructs provenance from released evidence and a separate source ledger.
@@ -245,20 +248,8 @@ impl Verifier {
     }
 
     pub fn assessment(&self) -> Assessment {
-        let mut supporting = BTreeSet::new();
-        let mut contradicting = BTreeSet::new();
-        for (id, document) in &self.documents {
-            let origin = self
-                .roots
-                .get(id)
-                .expect("every ledger document resolves to an origin");
-            if !document.supports.is_empty() {
-                supporting.insert(origin.as_str());
-            }
-            if !document.contradicts.is_empty() {
-                contradicting.insert(origin.as_str());
-            }
-        }
+        let supporting = self.origins_for(Verdict::Supported);
+        let contradicting = self.origins_for(Verdict::Contradicted);
         let verdict = if !contradicting.is_empty() {
             Verdict::Contradicted
         } else if !supporting.is_empty() {
@@ -273,7 +264,34 @@ impl Verifier {
         }
     }
 
+    fn origins_for(&self, verdict: Verdict) -> BTreeSet<String> {
+        let mut origins = BTreeSet::new();
+        for (id, document) in &self.documents {
+            let has_evidence = match verdict {
+                Verdict::Supported => !document.supports.is_empty(),
+                Verdict::Contradicted => !document.contradicts.is_empty(),
+                Verdict::Unsupported => false,
+            };
+            if has_evidence {
+                origins.insert(
+                    self.roots
+                        .get(id)
+                        .expect("every ledger document resolves to an origin")
+                        .clone(),
+                );
+            }
+        }
+        origins
+    }
+
     pub fn verify_answer(&self, answer: &Answer) -> Result<VerifiedAnswer, AnswerError> {
+        let expected = self.assessment();
+        if answer.verdict != expected.verdict {
+            return Err(AnswerError::IncorrectVerdict {
+                expected: expected.verdict,
+                actual: answer.verdict,
+            });
+        }
         let mut origins = BTreeSet::new();
         if answer.verdict == Verdict::Unsupported {
             if !answer.citations.is_empty() {
@@ -305,23 +323,21 @@ impl Verifier {
                 );
             }
         }
-        let observations = origins.len();
-        let expected = self.assessment();
-        if answer.verdict != expected.verdict {
-            return Err(AnswerError::IncorrectVerdict {
-                expected: expected.verdict,
-                actual: answer.verdict,
-            });
-        }
-        if answer.observations != observations {
+        let expected_origins = self.origins_for(answer.verdict);
+        let expected_observations = expected_origins.len();
+        if answer.observations != expected_observations {
             return Err(AnswerError::IncorrectObservationCount {
-                expected: observations,
+                expected: expected_observations,
                 actual: answer.observations,
             });
         }
+        let missing: Vec<String> = expected_origins.difference(&origins).cloned().collect();
+        if !missing.is_empty() {
+            return Err(AnswerError::MissingOrigins { origins: missing });
+        }
         Ok(VerifiedAnswer {
             verdict: answer.verdict,
-            observations,
+            observations: origins.len(),
             origins: origins.into_iter().collect(),
         })
     }

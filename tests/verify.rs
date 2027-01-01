@@ -46,6 +46,25 @@ fn baseline_fixtures_assess_claim_support() {
 
 #[test]
 fn rejects_valid_document_with_wrong_passage() {
+    let direct = fixture("direct_source");
+    let verifier = Verifier::new(&direct.evidence, &direct.ledger).unwrap();
+    let related_passage = "Lake Nera draws meteor watchers every spring, and the old observatory dome is open to visitors on weekends.";
+    let wrong_passage = Answer {
+        verdict: Verdict::Supported,
+        observations: 1,
+        citations: vec![Citation {
+            document_id: "src-01".into(),
+            passage: related_passage.into(),
+        }],
+    };
+    assert_eq!(
+        verifier.verify_answer(&wrong_passage),
+        Err(AnswerError::WrongPassage {
+            document_id: "src-01".into(),
+            passage: related_passage.into(),
+        })
+    );
+
     let related = fixture("related_not_supporting");
     let verifier = Verifier::new(&related.evidence, &related.ledger).unwrap();
     let passage = related.evidence.documents[0].text.clone();
@@ -59,9 +78,9 @@ fn rejects_valid_document_with_wrong_passage() {
     };
     assert_eq!(
         verifier.verify_answer(&answer),
-        Err(AnswerError::WrongPassage {
-            document_id: "src-01".into(),
-            passage,
+        Err(AnswerError::IncorrectVerdict {
+            expected: Verdict::Unsupported,
+            actual: Verdict::Supported,
         })
     );
 
@@ -337,6 +356,79 @@ fn naive_count_scorer_fails_on_syndicated_fixture() {
     let rendered = report.to_string();
     assert!(rendered.contains("claim accuracy: 0.80"));
     assert!(rendered.contains("source-count error (mean absolute): 0.60"));
+}
+
+#[test]
+fn incomplete_citations_are_rejected() {
+    let direct = fixture("direct_source");
+    let verifier = Verifier::new(&direct.evidence, &direct.ledger).unwrap();
+    let uncited = Answer {
+        verdict: Verdict::Supported,
+        observations: 0,
+        citations: Vec::new(),
+    };
+    assert_eq!(
+        verifier.verify_answer(&uncited),
+        Err(AnswerError::IncorrectObservationCount {
+            expected: 1,
+            actual: 0,
+        })
+    );
+    let claimed = Answer {
+        verdict: Verdict::Supported,
+        observations: 1,
+        citations: Vec::new(),
+    };
+    assert_eq!(
+        verifier.verify_answer(&claimed),
+        Err(AnswerError::MissingOrigins {
+            origins: vec!["src-01".into()],
+        })
+    );
+    let wrong_verdict = Answer {
+        verdict: Verdict::Contradicted,
+        observations: 1,
+        citations: direct.answer.citations.clone(),
+    };
+    assert_eq!(
+        verifier.verify_answer(&wrong_verdict),
+        Err(AnswerError::IncorrectVerdict {
+            expected: Verdict::Supported,
+            actual: Verdict::Contradicted,
+        })
+    );
+
+    let independent = fixture("two_independent_sources");
+    let verifier = Verifier::new(&independent.evidence, &independent.ledger).unwrap();
+    let origin_citation = independent
+        .answer
+        .citations
+        .iter()
+        .find(|citation| citation.document_id == "src-01")
+        .unwrap()
+        .clone();
+    let partial = Answer {
+        verdict: Verdict::Supported,
+        observations: 1,
+        citations: vec![origin_citation],
+    };
+    assert_eq!(
+        verifier.verify_answer(&partial),
+        Err(AnswerError::IncorrectObservationCount {
+            expected: 2,
+            actual: 1,
+        })
+    );
+    let mut claimed = independent.answer.clone();
+    claimed
+        .citations
+        .retain(|citation| citation.document_id != "src-03");
+    assert_eq!(
+        verifier.verify_answer(&claimed),
+        Err(AnswerError::MissingOrigins {
+            origins: vec!["src-03".into()],
+        })
+    );
 }
 
 #[test]
